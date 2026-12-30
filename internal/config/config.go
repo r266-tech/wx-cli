@@ -45,6 +45,15 @@ func (c *Config) Ready() bool {
 	return len(c.Keys) > 0
 }
 
+// Keychain hydration failures. Status reporting classifies these as Keychain
+// problems (key_store=keychain) rather than a missing first-time config.
+var (
+	ErrKeychainReferenceMismatch  = errors.New("keychain reference mismatch")
+	ErrKeychainRecordMismatch     = errors.New("keychain record mismatch")
+	ErrKeychainEpochRollback      = errors.New("keychain epoch rollback rejected")
+	ErrKeychainRuntimeUnavailable = errors.New("keychain runtime keys unavailable")
+)
+
 func dir() (string, error) {
 	h, err := os.UserHomeDir()
 	if err != nil {
@@ -753,22 +762,22 @@ func hydrateRuntimeKeysWith(c *Config, load func(string, string) (*keystore.Reco
 		return nil
 	}
 	if c.DBRoot == "" || c.Wxid == "" || c.KeyStoreRef != keystore.Account(c.DBRoot, c.Wxid) {
-		return errors.New("keychain reference mismatch")
+		return ErrKeychainReferenceMismatch
 	}
 	record, err := load(c.DBRoot, c.Wxid)
 	if err != nil {
 		for _, known := range []error{keystore.ErrInteractionRequired, keystore.ErrItemNotFound, keystore.ErrAuthorizationDenied, keystore.ErrUnavailable} {
 			if errors.Is(err, known) {
-				return fmt.Errorf("keychain runtime keys unavailable: %w", known)
+				return fmt.Errorf("%w: %w", ErrKeychainRuntimeUnavailable, known)
 			}
 		}
-		return errors.New("keychain runtime keys unavailable")
+		return ErrKeychainRuntimeUnavailable
 	}
 	if record == nil || record.WxID != c.Wxid || record.DBRoot != c.DBRoot || record.SchemaVersion != 1 || len(record.Keys) == 0 {
-		return errors.New("keychain record mismatch")
+		return ErrKeychainRecordMismatch
 	}
 	if record.KeyEpoch < c.KeyEpoch {
-		return errors.New("keychain epoch rollback rejected")
+		return ErrKeychainEpochRollback
 	}
 	c.Keys = record.Keys
 	c.ImageKey = record.ImageKey

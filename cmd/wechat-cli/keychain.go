@@ -57,7 +57,16 @@ func (s *server) toolKeychainStatus(a map[string]any) (any, error) {
 // isKeychainLoadError reports whether err comes from reading the Keychain
 // runtime item, as opposed to a missing or malformed config.
 func isKeychainLoadError(err error) bool {
-	for _, known := range []error{keystore.ErrInteractionRequired, keystore.ErrAuthorizationDenied, keystore.ErrItemNotFound, keystore.ErrUnavailable} {
+	for _, known := range []error{
+		keystore.ErrInteractionRequired,
+		keystore.ErrAuthorizationDenied,
+		keystore.ErrItemNotFound,
+		keystore.ErrUnavailable,
+		config.ErrKeychainRecordMismatch,
+		config.ErrKeychainReferenceMismatch,
+		config.ErrKeychainEpochRollback,
+		config.ErrKeychainRuntimeUnavailable,
+	} {
 		if errors.Is(err, known) {
 			return true
 		}

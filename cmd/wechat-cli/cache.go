@@ -59,11 +59,15 @@ type cacheFileMeta struct {
 	Reused     bool   `json:"reused,omitempty"`
 }
 
+// loadPersistentOrRuntimeConfig loads config for status and read paths.
+// Tests override it to inject Keychain hydration failures.
+var loadPersistentOrRuntimeConfig = config.Load
+
 func (s *server) activeConfigNoSetup() (*config.Config, error) {
 	if s.cfg != nil {
 		return s.cfg, nil
 	}
-	cfg, err := config.Load()
+	cfg, err := loadPersistentOrRuntimeConfig()
 	if err != nil {
 		return nil, err
 	}
